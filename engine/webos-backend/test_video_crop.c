@@ -134,8 +134,29 @@ static void test_sliver_clamping_and_offscreen(void)
     assert(p.dx == 200 && p.dy == 0 && p.dw == 960 && p.dh == 270);
 }
 
+static void test_aspect_kept(void)
+{
+    // A portrait 1010x1920 clip in a 1500x846 player box below the 88 px toolbar: pillarboxed, centred, never stretched.
+    struct wpeb_video_plan p = wpeb_video_plan_compute(1010, 1920, 210, 117, 1500, 846, 1920, 992, 1080, WPEB_CROP_MODE_CROP);
+    assert(p.action == WPEB_VIDEO_ACTION_WINDOW);
+    assert(p.dx == 737 && p.dy == 205 && p.dw == 445 && p.dh == 846);
+    assert(p.sw == 1010 && p.sh == 1920);
+    // The same clip fullscreen (page 1920x1080, no toolbar).
+    p = wpeb_video_plan_compute(1010, 1920, 0, 0, 1920, 1080, 1920, 1080, 1080, WPEB_CROP_MODE_CROP);
+    assert(p.dx == 676 && p.dy == 0 && p.dw == 568 && p.dh == 1080);
+    // A 4:3 clip in a 16:9 box: bars left and right; a 21:9 clip: bars above and below.
+    p = wpeb_video_plan_compute(640, 480, 0, 0, 1920, 1080, 1920, 1080, 1080, WPEB_CROP_MODE_CROP);
+    assert(p.dx == 240 && p.dw == 1440 && p.dy == 0 && p.dh == 1080);
+    p = wpeb_video_plan_compute(2560, 1080, 0, 0, 1920, 1080, 1920, 1080, 1080, WPEB_CROP_MODE_CROP);
+    assert(p.dx == 0 && p.dw == 1920 && p.dy == 135 && p.dh == 810);
+    // 1920x1088 coded 1080p: within 2%, placed on the whole box as before.
+    p = wpeb_video_plan_compute(1920, 1088, 0, 0, 1920, 1080, 1920, 1080, 1080, WPEB_CROP_MODE_CROP);
+    assert(p.dx == 0 && p.dy == 0 && p.dw == 1920 && p.dh == 1080);
+}
+
 int main(void)
 {
+    test_aspect_kept();
     test_os_info_parsing();
     test_mode_resolution();
     test_fully_visible_and_under_toolbar();

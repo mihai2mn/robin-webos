@@ -155,6 +155,23 @@ Tab *active_tab()
     return tab_by_id(g.active);
 }
 
+// The tab a page script's message is about. A message arrives on the content manager the page posted to, whose handler names the tab
+// that manager was made for. A window a page opened (window.open) posts to its opener's: WebKit gives the new page the opener's user
+// content controller, so a fullscreen asked for in a popup was reported for the tab that opened it, which was not on screen, and the
+// toolbar stayed over the video (TV, 2026-12-03: a file host's player in a window opened by a window opened by an album page). When the
+// tab on screen descends from the named one, the message is the one on screen's.
+uint32_t page_message_tab(uint32_t id)
+{
+    const Tab *shown = active_tab();
+    if (!shown || shown->id == id)
+        return id;
+    int depth = 0;
+    for (const Tab *t = shown; t && t->opener && depth < 16; t = tab_by_id(t->opener), ++depth)
+        if (t->opener == id)
+            return shown->id;
+    return id;
+}
+
 // ---- sending ---------------------------------------------------------------------------------------------
 
 bool send_msg(uint32_t type, uint32_t tab, const void *payload, uint32_t size, int fd = -1)
@@ -719,7 +736,7 @@ gboolean on_fullscreen_changed(WebKitWebView *view, gpointer entered)
 
 void on_scroll_message(WebKitUserContentManager *, JSCValue *value, gpointer data)
 {
-    const uint32_t id = GPOINTER_TO_UINT(data);
+    const uint32_t id = page_message_tab(GPOINTER_TO_UINT(data));
     WpeFlag flag = {jsc_value_to_boolean(value) ? 1u : 0u};
     if (getenv("WPE_BROWSER_DEBUG_SCROLL"))
         log_msg("tab %u scroll: %s", id, flag.value ? "top" : "scrolled");
@@ -839,7 +856,7 @@ void on_icon_message(WebKitUserContentManager *, JSCValue *value, gpointer data)
 void on_edge_message(WebKitUserContentManager *, JSCValue *value, gpointer data)
 {
     WpeFlag flag = {static_cast<uint32_t>(jsc_value_to_int32(value))};
-    send_msg(WPE_ENGINE_EDGE, GPOINTER_TO_UINT(data), &flag, sizeof(flag));
+    send_msg(WPE_ENGINE_EDGE, page_message_tab(GPOINTER_TO_UINT(data)), &flag, sizeof(flag));
 }
 
 // Media limits. Video is decoded on the CPU (GStreamer libav/libvpx); the TV's 4 A55 cores keep up with H.264 at 720p30.
@@ -1122,7 +1139,7 @@ gboolean on_fs_timer(gpointer data)
 void on_emulated_fullscreen(WebKitUserContentManager *, JSCValue *value, gpointer data)
 {
     gchar *text = jsc_value_to_string(value);
-    Tab *tab = tab_by_id(GPOINTER_TO_UINT(data));
+    Tab *tab = tab_by_id(page_message_tab(GPOINTER_TO_UINT(data)));
     if (tab && text && (text[0] == '1' || text[0] == '0') && !text[1]) {
         tab->fs_want = text[0] == '1';
         if (tab->fs_want != tab->fs_sent && !tab->fs_timer) {

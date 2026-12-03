@@ -147,6 +147,23 @@ static inline struct wpeb_video_plan wpeb_video_plan_compute(int sw, int sh, int
     out.sw = picture_w;
     out.sh = picture_h;
 
+    // The picture keeps its shape inside the element's box (object-fit: contain, a video's default): a box of another shape gets
+    // black bars, as the page draws them. Placed on the whole box, a 1010x1920 (portrait) clip in a 16:9 player was stretched
+    // across it, in the player and in fullscreen (TV, 2026-12-03). Within 2% counts as the same shape (coded sizes such as
+    // 1920x1088 for 1080p).
+    if (sw > 0 && sh > 0 && w > 0 && h > 0) {
+        const int64_t pic = (int64_t)sw * h, box = (int64_t)sh * w;  // compares sw/sh with w/h
+        if (pic * 100 > box * 102) {  // wider than the box: bars above and below
+            const int fh = (int)(((int64_t)w * sh + sw / 2) / sw);
+            y += (h - fh) / 2;
+            h = fh > 0 ? fh : 1;
+        } else if (box * 100 > pic * 102) {  // narrower: bars left and right
+            const int fw = (int)(((int64_t)h * sw + sh / 2) / sh);
+            x += (w - fw) / 2;
+            w = fw > 0 ? fw : 1;
+        }
+    }
+
     const int top_inset = surface_h > page_h ? surface_h - page_h : 0;
     const int dx = x;
     const int dy = y + top_inset;

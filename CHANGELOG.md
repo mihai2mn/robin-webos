@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Portrait videos keep their shape.** A video on LG's video plane was stretched over its whole player box, so a portrait
+  clip in a wide player (a file host's, in the page and in fullscreen) was squished. It is now fitted inside the box with
+  black bars, as a desktop browser shows it.
+- **The toolbar hides in fullscreen in windows opened by a page.** A page in a window another page opened (window.open)
+  reports through its opener's channel, so its fullscreen was credited to the opener's tab and the toolbar stayed over the
+  video. It now goes to the tab on screen when that tab was opened from the one named (fullscreen, scrolling, the edge).
+
 ## 1.1.1
 
 - **A feed with several videos no longer freezes its page.** Each video's audio output answered volume and mute
