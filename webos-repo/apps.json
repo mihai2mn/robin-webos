@@ -15,18 +15,18 @@
       "manifestUrl": "https://github.com/mihai2mn/robin-webos/releases/latest/download/io.github.mihai2mn.robin.manifest.json",
       "manifest": {
         "id": "io.github.mihai2mn.robin",
-        "version": "1.1.2",
+        "version": "1.2.0",
         "type": "native",
         "title": "Robin",
         "appDescription": "A web browser for LG webOS TVs, driven with the remote.",
         "iconUri": "https://raw.githubusercontent.com/mihai2mn/robin-webos/main/docs/screenshots/robin-icon.png",
         "sourceUrl": "https://github.com/mihai2mn/robin-webos",
         "rootRequired": false,
-        "ipkUrl": "https://github.com/mihai2mn/robin-webos/releases/download/v1.1.2/io.github.mihai2mn.robin_1.1.2_arm.ipk",
+        "ipkUrl": "https://github.com/mihai2mn/robin-webos/releases/download/v1.2.0/io.github.mihai2mn.robin_1.2.0_arm.ipk",
         "ipkHash": {
-          "sha256": "30d1dfc584e3d998744db4c93c69ec2c2df9aa908dadf1c323359cb1b07e4f8b"
+          "sha256": "a6ed4c767fcfbd5b5bf3b43fef610a6660b9fcb498b8e38842ac3d3f7c901ec4"
         },
-        "ipkSize": 110782722
+        "ipkSize": 110807894
       },
       "pool": "main",
       "shortDescription": "A web browser for the TV, driven with the remote."
