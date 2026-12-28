@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.2
 
 - **Portrait videos keep their shape.** A video on LG's video plane was stretched over its whole player box, so a portrait
   clip in a wide player (a file host's, in the page and in fullscreen) was squished. It is now fitted inside the box with
