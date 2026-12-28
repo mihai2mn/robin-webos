@@ -1110,7 +1110,19 @@ class App : public wnk::app::Delegate {
         };
         h.engine_version = [this]() { return engine_version_; };
         h.save_logs = [this](wnk::ui::Ui &ui) { save_logs(ui); };
+        h.free_memory = [this](wnk::ui::Ui &ui) { free_memory(ui); };
         return h;
+    }
+
+    // Settings → Free memory: discard all inactive background tabs to reclaim RAM immediately.
+    void free_memory(wnk::ui::Ui &ui) {
+        int count = 0;
+        while (discard_background_tab(0, "freed by user")) ++count;
+        refresh_chrome();
+        if (count > 0)
+            ui.toast("Freed " + std::to_string(count) + (count == 1 ? " background tab" : " background tabs"), 3000);
+        else
+            ui.toast("No background tabs to free", 3000);
     }
 
     // Settings → Save logs to USB: the logs (addresses without their queries) to the first writable drive,

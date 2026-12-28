@@ -170,6 +170,11 @@ class SettingsScreen : public PageScreen {
                                    });
 
         auto &privacy = section("Privacy and security");
+        privacy.add<wnk::ui::ValueRow>("Free memory")
+            .set_value("Unload inactive background tabs")
+            .set_on_click([h](Ui &ui) {
+                if (h.free_memory) h.free_memory(ui);
+            });
         privacy.add<wnk::ui::ValueRow>("Clear browsing data")
             .set_value("History, cookies, cache")
             .set_on_click([h](Ui &ui) { h.show_clear_data(ui); });
@@ -180,6 +185,11 @@ class SettingsScreen : public PageScreen {
 
         auto &about = section("About Robin");
         about.add<wnk::ui::ValueRow>("Version").set_value(kAppVersion);
+        about.add<wnk::ui::ValueRow>("Check for updates")
+            .set_value("Open GitHub releases")
+            .set_on_click([h](Ui &ui) {
+                if (h.open) h.open(ui, "https://github.com/mihai2mn/robin-webos/releases/latest");
+            });
         about.add<wnk::ui::ValueRow>("Based on").set_value(kBasedOn);
         about.add<wnk::ui::ValueRow>("Upstream").set_value(kUpstreamUrl);
         const std::string engine = h.engine_version ? h.engine_version() : std::string();

@@ -81,6 +81,7 @@ struct Tab {
     int64_t fs_us = 0;
     guint fs_timer = 0;
     guint32 load_started_ms = 0;              // when this tab's last load started (the timings in the log)
+    int64_t last_shown_us = 0;                // monotonic time this tab was last active (for idle background discard)
 };
 
 struct Engine {
@@ -1519,13 +1520,25 @@ gboolean memory_guard_tick(gpointer)
         return G_SOURCE_CONTINUE;
     }
     const bool swap_gone = m.swap_total_kb <= 0 || m.swap_free_kb * 100 < m.swap_total_kb * swap_pct;
-    // The web process (all tabs) is also watched on its own: at 70% of WebKit's own limit, background tabs go before WebKit's kill threshold
-    // ends every tab at once (2026-11-20: all five tabs were reset together at the threshold while the TV was not yet out of memory).
+    // The web process (all tabs) is also watched on its own: at 60% of WebKit's own limit (or when a background tab has
+    // been idle for WPE_BROWSER_DEBUG_IDLE_TAB_S seconds while the web process holds > 250 MB), background tabs go before
+    // WebKit's kill threshold ends every tab at once.
     static const long limit_kb = atol(env_or("WPE_BROWSER_DEBUG_MEM_LIMIT_MB", "520").c_str()) * 1024;
-    const bool process_big = limit_kb > 0 && g.tabs.size() > 1 && web_process_footprint_kb() * 10 > limit_kb * 7;
-    if (!process_big && (m.avail_kb >= avail_floor_kb || !swap_gone))
-        return G_SOURCE_CONTINUE;
+    static const int64_t idle_tab_us = atoll(env_or("WPE_BROWSER_DEBUG_IDLE_TAB_S", "900").c_str()) * G_USEC_PER_SEC;
     const gint64 now = g_get_monotonic_time();
+    const long footprint_kb = g.tabs.size() > 1 ? web_process_footprint_kb() : 0;
+    const bool process_big = limit_kb > 0 && g.tabs.size() > 1 && footprint_kb * 10 > limit_kb * 6;
+    bool idle_bg_tab = false;
+    if (idle_tab_us > 0 && g.tabs.size() > 1 && footprint_kb > 250 * 1024) {
+        for (const auto &[id, t] : g.tabs) {
+            if (id != g.active && t.last_shown_us > 0 && (now - t.last_shown_us) > idle_tab_us) {
+                idle_bg_tab = true;
+                break;
+            }
+        }
+    }
+    if (!process_big && !idle_bg_tab && (m.avail_kb >= avail_floor_kb || !swap_gone))
+        return G_SOURCE_CONTINUE;
     if (now - last_kill_us < 6 * G_USEC_PER_SEC)  // give the last kill time to free its memory
         return G_SOURCE_CONTINUE;
     // The pages of all tabs live in ONE web process (no process swap, no COOP): ending it ends every tab, so while there are background
@@ -1699,6 +1712,7 @@ void tab_open(uint32_t id, const std::string &uri, WebKitWebView *opener)
     resize_view(t);
     webkit_web_view_set_zoom_level(web_view, g.zoom);
     const bool active = id == g.active;
+    t.last_shown_us = g_get_monotonic_time();
     set_visible(t, active);
     if (active)
         set_focused(t, true);
@@ -1755,19 +1769,22 @@ void tab_activate(uint32_t id)
         return;
     uint32_t awaited = 0;
     if (Tab *old = active_tab()) {
+        old->last_shown_us = g_get_monotonic_time();
         if (old->direct && direct::shown(old->direct))
             awaited = old->id;
         set_focused(*old, false);
         set_visible(*old, false);
         // A hidden page's video must not go on: the hardware plane and decoder are the shown tab's (the UI releases them), and a
-        // page that plays on behind another tab only costs memory and bandwidth. The page's own pause handlers see a normal pause.
-        static const char kPause[] = "document.querySelectorAll('video,audio').forEach(function(m){try{m.pause()}catch(e){}})";
+        // page that plays on behind another tab only costs memory and bandwidth. The page's own pause handlers see a normal pause,
+        // and wren:tab-hidden lets compat.js release paused non-MSE videos in the background tab immediately.
+        static const char kPause[] = "document.querySelectorAll('video,audio').forEach(function(m){try{m.pause()}catch(e){}});try{window.dispatchEvent(new CustomEvent('wren:tab-hidden'))}catch(e){}";
         webkit_web_view_evaluate_javascript(old->web_view, kPause, sizeof(kPause) - 1, nullptr, nullptr, nullptr, nullptr, nullptr);
     }
     g.active = id;
     Tab *tab = active_tab();
     if (tab == nullptr)
         return;
+    tab->last_shown_us = g_get_monotonic_time();
     send_history(id, tab->web_view);
     if (awaited != 0 && tab->direct) {
         // The old page detaches on its own thread when it isn't drawing (engine/webos-backend: a frame drawn after

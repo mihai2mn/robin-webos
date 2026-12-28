@@ -55,7 +55,7 @@ ENGINE64=${ENGINE64:-0}
 NDK=${WEBOS_NDK:-$HOME/webos-ndk/arm-webos-linux-gnueabi_sdk-buildroot}
 STRIP32=$BR/x-tools/arm-webos-linux-gnueabi/bin/arm-webos-linux-gnueabi-strip
 STRIP64=$BR/br-out-aarch64/host/bin/aarch64-buildroot-linux-gnu-strip
-PATCHELF=${PATCHELF:-$BR/br-out-aarch64/host/bin/patchelf}
+PATCHELF=${PATCHELF:-$([ -x "$BR/br-out/host/bin/patchelf" ] && echo "$BR/br-out/host/bin/patchelf" || command -v patchelf)}
 src=$WORK/src
 export TMPDIR=${PKG_TMP:-$WORK/tmp}; mkdir -p "$TMPDIR"
 appid() { case "$1" in dev) echo "$APP_ID_BASE.dev" ;; release) echo "$APP_ID_BASE" ;; *) echo "bad id $1" >&2; exit 2 ;; esac; }
@@ -225,14 +225,18 @@ do_ubo() {
     ( cd "$src" && OUT="$U" CC="$X32/bin/arm-webos-linux-gnueabi-gcc -mcpu=cortex-a9 -mfloat-abi=softfp" \
         EXT_CFLAGS="$(PKG_CONFIG_SYSROOT_DIR=$sr32 PKG_CONFIG_LIBDIR=$sr32/usr/lib/pkgconfig:$sr32/usr/share/pkgconfig pkg-config --cflags wpe-web-process-extension-2.0 libsoup-3.0)" \
         sh tools/ubo/build.sh lib armv7-unknown-linux-gnueabi ) > "$WORK/ubo-lib32.log" 2>&1 || { tail -20 "$WORK/ubo-lib32.log"; exit 1; }
-    say "libwren-ubo.so aarch64"
-    local sr64=$A64/host/aarch64-buildroot-linux-gnu/sysroot
-    ( cd "$src" && OUT="$U" CC="$A64/host/bin/aarch64-buildroot-linux-gnu-gcc" \
-        EXT_CFLAGS="$(PKG_CONFIG_SYSROOT_DIR=$sr64 PKG_CONFIG_LIBDIR=$sr64/usr/lib/pkgconfig:$sr64/usr/share/pkgconfig pkg-config --cflags wpe-web-process-extension-2.0 libsoup-3.0)" \
-        CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="$U/cc-aarch64-unknown-linux-gnu" \
-        sh tools/ubo/build.sh lib aarch64-unknown-linux-gnu ) > "$WORK/ubo-lib64.log" 2>&1 || { tail -20 "$WORK/ubo-lib64.log"; exit 1; }
+    local libs="$U/armv7-unknown-linux-gnueabi/libwren-ubo.so"
+    if [ "$ENGINE64" = 1 ]; then
+        say "libwren-ubo.so aarch64"
+        local sr64=$A64/host/aarch64-buildroot-linux-gnu/sysroot
+        ( cd "$src" && OUT="$U" CC="$A64/host/bin/aarch64-buildroot-linux-gnu-gcc" \
+            EXT_CFLAGS="$(PKG_CONFIG_SYSROOT_DIR=$sr64 PKG_CONFIG_LIBDIR=$sr64/usr/lib/pkgconfig:$sr64/usr/share/pkgconfig pkg-config --cflags wpe-web-process-extension-2.0 libsoup-3.0)" \
+            CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="$U/cc-aarch64-unknown-linux-gnu" \
+            sh tools/ubo/build.sh lib aarch64-unknown-linux-gnu ) > "$WORK/ubo-lib64.log" 2>&1 || { tail -20 "$WORK/ubo-lib64.log"; exit 1; }
+        libs="$libs $U/aarch64-unknown-linux-gnu/libwren-ubo.so"
+    fi
     local f
-    for f in "$U"/armv7-unknown-linux-gnueabi/libwren-ubo.so "$U"/aarch64-unknown-linux-gnu/libwren-ubo.so; do
+    for f in $libs; do
         [ "$(strings -a "$f" | grep -c '(sbasass)')" -gt 0 ] || { echo "$f does not accept (sbasass)" >&2; exit 1; }
         file "$f" | cut -c1-120 | sed 's/^/   /'
     done

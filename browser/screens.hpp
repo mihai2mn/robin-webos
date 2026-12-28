@@ -28,6 +28,7 @@ struct PageHooks {
     std::function<void(wnk::ui::Ui &, bool history, bool cookies, bool cache, uint32_t seconds)> clear;
     std::function<std::string()> engine_version;  // "" until the engine is ready
     std::function<void(wnk::ui::Ui &)> save_logs;   // the logs to a USB drive, for a bug report
+    std::function<void(wnk::ui::Ui &)> free_memory; // discard all inactive background tabs
 };
 
 std::unique_ptr<wnk::ui::Screen> make_settings_screen(Profile &profile, PageHooks hooks);

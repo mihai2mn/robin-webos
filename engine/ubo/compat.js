@@ -253,9 +253,44 @@
     }, true);
     document.addEventListener('pause', e => {
         const v = e.target;
-        if (!(v instanceof HTMLVideoElement) || isMain(v)) return;
-        setTimeout(() => { if (v.paused && !visible(v)) release(v); }, 1500);
+        if (!(v instanceof HTMLVideoElement)) return;
+        if (!isMain(v)) {
+            setTimeout(() => { if (v.paused && !visible(v)) release(v); }, 1500);
+            return;
+        }
+        // Larger feed videos (e.g. cards with controls) that are scrolled far off-screen and paused
+        // still hold GStreamer decoders and buffers; release non-MSE ones after 3 s and restore when scrolled back.
+        if (farOffScreen) farOffScreen.observe(v);
     }, true);
+    const farOffScreen = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
+        for (const en of entries) {
+            const v = en.target;
+            if (en.isIntersecting) {
+                if (v.__wrenFarTimer) { clearTimeout(v.__wrenFarTimer); v.__wrenFarTimer = 0; }
+                continue;
+            }
+            if (v.paused && !v.__wrenReleased && !inFullscreen(v) && !v.__wrenFarTimer) {
+                v.__wrenFarTimer = setTimeout(() => {
+                    v.__wrenFarTimer = 0;
+                    if (!v.isConnected || !v.paused || v.__wrenReleased || inFullscreen(v)) return;
+                    const r = v.getBoundingClientRect();
+                    if (r.bottom < -1200 || r.top > innerHeight + 1200) {
+                        release(v, true);
+                        if (v.__wrenReleased && shownAgain) shownAgain.observe(v);
+                    }
+                }, 3000);
+            }
+        }
+    }, { rootMargin: '1200px 0px' }) : null;
+    window.addEventListener('wren:tab-hidden', () => {
+        if (!hadVideo) return;
+        for (const v of document.querySelectorAll('video')) {
+            if (v.paused && !v.__wrenReleased) {
+                release(v, true);
+                if (v.__wrenReleased && shownAgain) shownAgain.observe(v);
+            }
+        }
+    });
     new MutationObserver(records => {
         if (!hadVideo) return;
         for (const r of records) for (const n of r.removedNodes) {
